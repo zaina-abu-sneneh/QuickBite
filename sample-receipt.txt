@@ -1,0 +1,6 @@
+QUICKBITE RECEIPT
+Cashier: Cashier-1
+Order: 1001
+Item: Burger
+Quantity: 1
+Total: $8.50

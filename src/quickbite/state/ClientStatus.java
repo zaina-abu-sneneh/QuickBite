@@ -1,0 +1,6 @@
+package quickbite.state;
+
+public enum ClientStatus {
+    DISCONNECTED, // CONNECTION ENDED WITHOUT THE CASHIER SENDING QUIT
+    SHIFT_COMPLETED // CASHIER SENT QUIT
+}
