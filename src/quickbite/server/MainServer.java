@@ -28,13 +28,18 @@ public class MainServer {
         // Background thread to print throughput every 2 seconds
         Thread statsThread = new Thread(() -> {
             long lastOrders = 0;
+            String previousLine = null;
             while (true) {
                 try {
                     Thread.sleep(2000);
                     long currentOrders = registry.getTotalOrders();
                     long ordersPerSecond = (currentOrders - lastOrders) / 2;
                     lastOrders = currentOrders;
-                    System.out.println(registry.getStats() + " | Speed: " + ordersPerSecond + " orders/sec");
+                    String line = registry.getStats() + " | Speed: " + ordersPerSecond + " orders/sec";
+                    if (!line.equals(previousLine)) {
+                        System.out.println(line);
+                        previousLine = line;
+                    }
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     break;

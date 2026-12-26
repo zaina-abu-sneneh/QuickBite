@@ -46,6 +46,6 @@ Choose **1** for the interactive client or **2** for the stress test. The server
 - `ACTIVE` — show currently connected cashiers.
 - `HISTORY` — show finished connections.
 - `CHUNK` — send a receipt file. Press Enter at the file-path prompt to use `sample-receipt.txt`.
-- `QUIT` — end the cashier's session.
+- `QUIT` — end the cashier's session. If any orders were cooked, the client asks whether to create and send a daily receipt first.
 
 The server saves transferred receipt files in the server process's current working directory.

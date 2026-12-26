@@ -11,7 +11,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.InputMismatchException;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
 
@@ -40,6 +45,7 @@ public class MainClient {
                      DataOutputStream out = new DataOutputStream(socket.getOutputStream())) {
 
                     System.out.println("Connected! Type commands: ORDER:Burger | ACTIVE | HISTORY | CHUNK | QUIT");
+                    List<String> cookedOrders = new ArrayList<>();
                     while (true) {
                         System.out.print("> ");
                         String input = scanner.nextLine().trim();
@@ -51,14 +57,44 @@ public class MainClient {
                                 receiptFileName = "sample-receipt.txt";
                             }
                             try {
-                                System.out.println(sendReceiptFile(receiptFileName, in, out));
+                                String reply = sendReceiptFile(receiptFileName, in, out);
+                                if (reply.equalsIgnoreCase("SERVER_BUSY")) {
+                                    System.out.println("Server is full, please try again later.");
+                                    break;
+                                }
+                                System.out.println(reply);
                             } catch (FileNotFoundException e) {
                                 System.out.println("Receipt file not found: " + receiptFileName);
                             }
 
                         } else {
+                            if (input.equalsIgnoreCase("QUIT") && !cookedOrders.isEmpty()) {
+                                String answer;
+                                do {
+                                    System.out.print("Send today's receipt before leaving? (y/n) ");
+                                    answer = scanner.nextLine().trim();
+                                } while (!answer.equalsIgnoreCase("y") && !answer.equalsIgnoreCase("n"));
+
+                                if (answer.equalsIgnoreCase("y")) {
+                                    String receiptPath = createDailyReceiptFile(cookedOrders);
+                                    String receiptReply = sendReceiptFile(receiptPath, in, out);
+                                    if (receiptReply.equalsIgnoreCase("SERVER_BUSY")) {
+                                        System.out.println("Server is full, please try again later.");
+                                        break;
+                                    }
+                                    System.out.println(receiptReply);
+                                }
+                            }
+
                             FrameProtocol.sendText(out, input);
                             String reply = new String(FrameProtocol.readFrame(in), StandardCharsets.UTF_8);
+                            if (reply.equalsIgnoreCase("SERVER_BUSY")) {
+                                System.out.println("Server is full, please try again later.");
+                                break;
+                            }
+                            if (reply.startsWith("COOKED")) {
+                                cookedOrders.add(input);
+                            }
                             System.out.println(reply);
                             if (input.equalsIgnoreCase("QUIT")) break;
                         }
@@ -119,6 +155,21 @@ public class MainClient {
             Thread.currentThread().interrupt();
             System.err.println("Client was interrupted while waiting for cashier workers.");
         }
+    }
+
+    private static String createDailyReceiptFile(List<String> cookedOrders) throws IOException {
+        String fileName = "daily-receipt-" + System.currentTimeMillis() + ".txt";
+        StringBuilder contents = new StringBuilder("Date: ")
+                .append(LocalDate.now())
+                .append(System.lineSeparator())
+                .append("Cooked orders:")
+                .append(System.lineSeparator());
+        for (String order : cookedOrders) {
+            contents.append(order).append(System.lineSeparator());
+        }
+        contents.append("Total orders: ").append(cookedOrders.size()).append(System.lineSeparator());
+        Files.writeString(Path.of(fileName), contents.toString(), StandardCharsets.UTF_8);
+        return fileName;
     }
 
     private static String sendReceiptFile(String receiptFileName, DataInputStream in, DataOutputStream out) throws IOException {
