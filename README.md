@@ -30,7 +30,7 @@ In the first terminal, start the server:
 java -cp out quickbite.server.MainServer
 ```
 
-Choose a server design and counter type when prompted. If you choose the bounded thread pool, also enter the number of worker threads and the maximum queue size.
+Choose a server design and counter type when prompted, then enter the order-processing delay in milliseconds (`0` means no added delay). If you choose the bounded thread pool, also enter the number of worker threads and the maximum queue size.
 
 In the second terminal, start the client:
 

@@ -16,6 +16,13 @@ public class MainServer {
         System.out.println("Choose Counter Type: 1 = synchronized | 2 = LongAdder");
         boolean useLongAdder = (scanner.nextInt() == 2);
 
+        System.out.print("Order processing delay in milliseconds (0 allowed): ");
+        long orderProcessingDelayMillis = scanner.nextLong();
+        if (orderProcessingDelayMillis < 0) {
+            System.err.println("Order processing delay cannot be negative.");
+            return;
+        }
+
         ServerRegistry registry = new ServerRegistry(useLongAdder);
 
         // Background thread to print throughput every 2 seconds
@@ -41,17 +48,17 @@ public class MainServer {
         try {
             if (design == 1) {
                 System.out.println("Starting Single-Threaded Server on port " + port);
-                SingleThreadServer.runServer(port, registry);
+                SingleThreadServer.runServer(port, registry, orderProcessingDelayMillis);
             } else if (design == 2) {
                 System.out.println("Starting Unbounded Thread-Per-Client Server on port " + port);
-                UnboundedThreadServer.runServer(port, registry);
+                UnboundedThreadServer.runServer(port, registry, orderProcessingDelayMillis);
             } else {
                 System.out.print("Enter number of worker threads (e.g., 8): ");
                 int workers = scanner.nextInt();
                 System.out.print("Enter max queue size (e.g., 10): ");
                 int queueSize = scanner.nextInt();
                 System.out.println("Starting Bounded Pool Server on port " + port);
-                BoundedPoolServer.runServer(port, registry, workers, queueSize);
+                BoundedPoolServer.runServer(port, registry, workers, queueSize, orderProcessingDelayMillis);
             }
         } catch (IOException e) {
             System.err.println("Could not start server: " + e.getMessage());

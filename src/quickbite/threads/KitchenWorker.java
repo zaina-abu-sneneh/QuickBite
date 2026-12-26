@@ -22,19 +22,21 @@ In the bounded pool, the thread pool executes the same KitchenWorker.
 public class KitchenWorker extends Thread {
     private final Socket socket;
     private final ServerRegistry registry;
+    private final long orderProcessingDelayMillis;
 
-    public KitchenWorker(Socket socket, ServerRegistry registry) {
+    public KitchenWorker(Socket socket, ServerRegistry registry, long orderProcessingDelayMillis) {
         this.socket = socket;
         this.registry = registry;
+        this.orderProcessingDelayMillis = orderProcessingDelayMillis;
     }
 
     @Override
     public void run() {
-        handleConnection(socket, registry);
+        handleConnection(socket, registry, orderProcessingDelayMillis);
     }
 
     // Shared logic so SingleThreadServer can also use it without calling .run() on a Thread
-    public static void handleConnection(Socket socket, ServerRegistry registry) {
+    public static void handleConnection(Socket socket, ServerRegistry registry, long orderProcessingDelayMillis) {
         // START OF CONNECTION SETUP
         int id = registry.generateClientId();
         String ip = socket.getInetAddress().getHostAddress();
@@ -70,7 +72,7 @@ public class KitchenWorker extends Thread {
                 switch (commandType) {
                     case "ORDER:" -> {
                         registry.recordOrder();
-                        Thread.sleep(2); // Artificial processing delay for throughput testing
+                        Thread.sleep(orderProcessingDelayMillis);
                         FrameProtocol.sendText(out, "COOKED -> " + command);
                     }
                     case "CHUNK:" -> {

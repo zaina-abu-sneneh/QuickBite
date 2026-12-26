@@ -1,7 +1,9 @@
 package quickbite.state;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.LongAdder;
 /*
 This class is the server’s shared memory.
@@ -29,8 +31,8 @@ public class ServerRegistry {
     private final LongAdder adderOrders = new LongAdder();
     private final LongAdder adderActive = new LongAdder();
 
-    // Simple lists for Active Registry & Connection History
-    private final List<String> activeClients = new ArrayList<>();
+    // Active clients stay in connection order; history keeps its existing text format.
+    private final Map<Integer, ActiveClient> activeClients = new LinkedHashMap<>();
     private final List<String> connectionHistory = new ArrayList<>();
     private int nextClientId = 1;
 
@@ -73,7 +75,7 @@ public class ServerRegistry {
 
     // Add cashier to Active Registry
     public synchronized void addActiveClient(int id, String ip, long startTime) {
-        activeClients.add(id + "|" + ip + "|" + startTime);
+        activeClients.put(id, new ActiveClient(ip, startTime));
         if (useLongAdder) adderActive.increment();
         else syncActive++;
     }
@@ -81,7 +83,7 @@ public class ServerRegistry {
     // Remove from Active Registry and save to Connection History
     // Called when a client sends QUIT or its connection ends.
     public synchronized void moveClientToHistory(int id, String ip, long startTime, ClientStatus status) {
-        activeClients.removeIf(entry -> entry.startsWith(id + "|"));
+        activeClients.remove(id);
         long duration = System.currentTimeMillis() - startTime;
         connectionHistory.add("Cashier-" + id + " | IP: " + ip + " | Duration: " + duration + "ms | Status: " + status.name());
 
@@ -94,11 +96,11 @@ public class ServerRegistry {
         if (activeClients.isEmpty()) return "ACTIVE REGISTRY: No cashiers online.";
         StringBuilder sb = new StringBuilder("=== ACTIVE REGISTRY ===\n");
         long now = System.currentTimeMillis();
-        for (String entry : activeClients) {
-            String[] parts = entry.split("\\|"); // (\\ to pass a literal)
-            long runningTime = now - Long.parseLong(parts[2]);
-            sb.append("Cashier-").append(parts[0])
-                    .append(" | IP: ").append(parts[1])
+        for (Map.Entry<Integer, ActiveClient> entry : activeClients.entrySet()) {
+            ActiveClient client = entry.getValue();
+            long runningTime = now - client.startTime();
+            sb.append("Cashier-").append(entry.getKey())
+                    .append(" | IP: ").append(client.ip())
                     .append(" | Connected for: ").append(runningTime).append(" ms\n");
         }
         return sb.toString();
