@@ -69,26 +69,32 @@ public class ServerRegistry {
         }
     }
 
-    public synchronized long getTotalOrders() {
-        return useLongAdder ? adderOrders.sum() : syncOrders;
+    public long getTotalOrders() {
+        if (useLongAdder) return adderOrders.sum();
+        synchronized (this) {
+            return syncOrders;
+        }
     }
 
     // Add cashier to Active Registry
-    public synchronized void addActiveClient(int id, String ip, long startTime) {
-        activeClients.put(id, new ActiveClient(ip, startTime));
+    public void addActiveClient(int id, String ip, long startTime) {
+        synchronized (this) {
+            activeClients.put(id, new ActiveClient(ip, startTime));
+            if (!useLongAdder) syncActive++;
+        }
         if (useLongAdder) adderActive.increment();
-        else syncActive++;
     }
 
     // Remove from Active Registry and save to Connection History
     // Called when a client sends QUIT or its connection ends.
-    public synchronized void moveClientToHistory(int id, String ip, long startTime, ClientStatus status) {
-        activeClients.remove(id);
-        long duration = System.currentTimeMillis() - startTime;
-        connectionHistory.add("Cashier-" + id + " | IP: " + ip + " | Duration: " + duration + "ms | Status: " + status.name());
-
+    public void moveClientToHistory(int id, String ip, long startTime, ClientStatus status) {
+        synchronized (this) {
+            activeClients.remove(id);
+            long duration = System.currentTimeMillis() - startTime;
+            connectionHistory.add("Cashier-" + id + " | IP: " + ip + " | Duration: " + duration + "ms | Status: " + status.name());
+            if (!useLongAdder) syncActive--;
+        }
         if (useLongAdder) adderActive.decrement();
-        else syncActive--;
     }
 
     // Scenario 1: ACTIVE request

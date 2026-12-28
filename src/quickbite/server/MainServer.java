@@ -11,16 +11,24 @@ public class MainServer {
 
         System.out.println("=== QUICKBITE SERVER SETUP ===");
         System.out.println("Choose Server Design: 1 = Single-Threaded | 2 = Thread-Per-Client | 3 = Bounded Thread Pool");
-        int design = scanner.nextInt();
+        int design = readIntSetting(scanner, "Enter server design (1, 2, or 3): ",
+                1, 3, "Choose 1, 2, or 3.");
 
         System.out.println("Choose Counter Type: 1 = synchronized | 2 = LongAdder");
-        boolean useLongAdder = (scanner.nextInt() == 2);
+        int counterType = readIntSetting(scanner, "Enter counter type (1 or 2): ",
+                1, 2, "Choose 1 or 2.");
+        boolean useLongAdder = counterType == 2;
 
-        System.out.print("Order processing delay in milliseconds (0 allowed): ");
-        long orderProcessingDelayMillis = scanner.nextLong();
-        if (orderProcessingDelayMillis < 0) {
-            System.err.println("Order processing delay cannot be negative.");
-            return;
+        long orderProcessingDelayMillis = readNonNegativeLongSetting(
+                scanner, "Order processing delay in milliseconds (0 allowed): ");
+
+        int workers = 0;
+        int queueSize = 0;
+        if (design == 3) {
+            workers = readIntSetting(scanner, "Enter number of worker threads (e.g., 8): ",
+                    1, Integer.MAX_VALUE, "Worker threads must be at least 1.");
+            queueSize = readIntSetting(scanner, "Enter max queue size (e.g., 10): ",
+                    1, Integer.MAX_VALUE, "Queue size must be at least 1.");
         }
 
         ServerRegistry registry = new ServerRegistry(useLongAdder);
@@ -58,15 +66,44 @@ public class MainServer {
                 System.out.println("Starting Unbounded Thread-Per-Client Server on port " + port);
                 UnboundedThreadServer.runServer(port, registry, orderProcessingDelayMillis);
             } else {
-                System.out.print("Enter number of worker threads (e.g., 8): ");
-                int workers = scanner.nextInt();
-                System.out.print("Enter max queue size (e.g., 10): ");
-                int queueSize = scanner.nextInt();
                 System.out.println("Starting Bounded Pool Server on port " + port);
                 BoundedPoolServer.runServer(port, registry, workers, queueSize, orderProcessingDelayMillis);
             }
         } catch (IOException e) {
             System.err.println("Could not start server: " + e.getMessage());
+        }
+    }
+
+    private static int readIntSetting(Scanner scanner, String prompt, int minimum, int maximum,
+                                      String validationMessage) {
+        while (true) {
+            System.out.print(prompt);
+            try {
+                int value = scanner.nextInt();
+                if (value >= minimum && value <= maximum) {
+                    return value;
+                }
+                System.err.println(validationMessage);
+            } catch (java.util.InputMismatchException e) {
+                scanner.nextLine();
+                System.err.println("Please enter a whole number.");
+            }
+        }
+    }
+
+    private static long readNonNegativeLongSetting(Scanner scanner, String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            try {
+                long value = scanner.nextLong();
+                if (value >= 0) {
+                    return value;
+                }
+                System.err.println("Order processing delay must be 0 or more.");
+            } catch (java.util.InputMismatchException e) {
+                scanner.nextLine();
+                System.err.println("Please enter a whole number of milliseconds.");
+            }
         }
     }
 }
